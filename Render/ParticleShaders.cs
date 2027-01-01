@@ -110,8 +110,9 @@ static class ParticleShaders
             float c=cos(aC.w*6.2832+aA.w*(aC.w-.5)), s=sin(aC.w*6.2832+aA.w*(aC.w-.5)); o=vec2(c*q.x-s*q.y,s*q.x+c*q.y)*size;
             vT=q*.10+vec2(aC.w*7.3,aC.w*3.1); vSoft=max(size*.9,.06);
         } else {
-            a*=min(1.,(1.-t)*3.)*smoothstep(.3,.9,dist);
-            float least=uPixel*dist*.75, wide=max(size,least); a*=min(1.,pow(size/wide,1.3)); // never thinner than a pixel, only fainter
+            a*=min(1.,(1.-t)*3.)*smoothstep(.5,2.,dist);
+            float least=uPixel*dist*.75, wide=max(min(size,dist*.0035),least); // no fat blobs right in front of the lens
+            a*=min(1.,pow(size/wide,1.3)); // never thinner than a pixel, only fainter
             vec2 v=vec2(dot(aB.xyz,uRight),dot(aB.xyz,uUp)); float l=length(v); vec2 d=l>.01?v/l:vec2(0.,1.);
             o=(d*q.y*(1.+min(l*.28,2.6))+vec2(d.y,-d.x)*q.x)*wide; vSoft=.05;
         }

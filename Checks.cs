@@ -277,19 +277,19 @@ static class Checks
     public static int Clip(string dir)
     {
         Directory.CreateDirectory(dir); var r = new Renderer(); var v = new VisualSettings(true); const int W = 960, H = 540; int n = 0;
-        void Shot(Frame f) { r.Draw(f, v, W, H, false, false, false, true); r.Save(Path.Combine(dir, $"clip_{n++:0000}.png")); }
+        void Shot(Frame f, bool text = false) { r.Draw(f, v, W, H, text, false, false, true); r.Save(Path.Combine(dir, $"clip_{n++:0000}.png")); }
         // Title card, with the name faded in over the moving backdrop.
         var o = new Opening(Scenes.Title); r.Scene = o;
-        for (int i = 0; i < 40; i++) { o.Update(1 / 12.0); if (i >= 16) Shot(o.Frame); }
+        for (int i = 0; i < 40; i++) { o.Update(1 / 12.0); if (i >= 16) Shot(o.Frame, true); }
         r.Scene = null;
-        // Bot ride, then steer into the curl to fall.
+        // Bot ride, then a jump spun too far, which lands sideways.
         var sim = new Simulation(); sim.Step(new(0, false, false, false, true)); var bot = new Bot(); bool falling = false; int fell = 0;
         for (int i = 0; i < 120; i++)
         {
             for (int k = 0; k < 10; k++)
             {
                 var f = sim.Snapshot(); bool down = f.Phase is Phase.Wipeout or Phase.Finished;
-                SimInput inp = i < 66 && !falling ? bot.Next(f) : down ? default : new(f.Pos.Z > 5 ? -1 : 0, false, true, false, false);
+                SimInput inp = i < 66 && !falling ? bot.Next(f) : down ? default : f.Phase == Phase.Air ? new(1, false, false, false, false) : new(0, true, false, i % 10 < 7, false);
                 sim.Step(inp);
             }
             var s2 = sim.Snapshot(); if (s2.Phase is Phase.Wipeout or Phase.Finished) { falling = true; fell++; }
