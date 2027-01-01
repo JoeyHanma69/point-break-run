@@ -38,6 +38,7 @@ The game opens with a title card and a welcome page. Press Start and the surfer 
 | F5 to F9 | Toggle low sun, sunset sky, haze into sky, warm and cool light, surfer rim light |
 | F11, F12 | Toggle light through water, lit clouds |
 | =, [, ] | Toggle moving surfer, full body falls, opening scenes (from the next screen on) |
+| \\ | Toggle GPU spray and mist |
 | Any key, Space, Enter | Next screen; skip the paddle-out |
 | 0 | All upgrades on / off |
 | F | Flat colours: generated shapes on, shading effects off and materials off |
@@ -45,6 +46,7 @@ The game opens with a title card and a welcome page. Press Start and the surfer 
 
 The rock, wetsuit and board materials show only while the matching shape (7, 6 and -) is on.
 The water material brings its own water shading and foam, so while it is on, 1 has no effect and 2 only controls the board wake.
+The GPU spray and mist replace the older spray, so while they are on, 3 has no effect.
 
 ## License
 
@@ -77,6 +79,7 @@ reads no files you do not give it, and makes no network connections.
 
 - `Render/Opening.cs` holds the title card, welcome page and paddle-out. The game itself is not stepped while they play.
 - `Render/Rig.cs` holds blendable body poses, `Render/Motion.cs` the surfer's movement while riding, `Render/Ragdoll.cs` the falling body.
+- `Render/Particles.cs` releases spray and mist and `Render/ParticleShaders.cs` moves and draws them on the graphics card.
 - `Render/Materials.cs` generates the textures at start-up; `Render/PbrShaders.cs` holds the material shaders.
 
 ## Checks
@@ -89,5 +92,6 @@ reads no files you do not give it, and makes no network connections.
 - `dotnet run -c Release -- --falls FOLDER` saves the three kinds of fall step by step.
 - `dotnet run -c Release -- --closeups FOLDER` saves material close-ups.
 - `dotnet run -c Release -- --light FOLDER` saves lighting before and after images from the game camera.
+- `dotnet run -c Release -- --spray FOLDER` saves old and new spray side by side and measures how the particles behave.
 - `dotnet run -c Release -- --shimmer` compares frame-to-frame flicker with a supersampled reference.
 - `dotnet run -c Release -- --demo` lets the bot play.

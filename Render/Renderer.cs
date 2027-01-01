@@ -15,9 +15,9 @@ public sealed unsafe class Renderer
     readonly Prog water, solid, skyP, spray, wake, bloom, final, waterP, wakeP, solidP;
     readonly Mesh plainWater, shapedWater, cube, capsule, board, dots, wakeMesh, empty;
     readonly uint noise, heights, shadowTex, shadowFb; readonly Hud hud = new();
-    readonly Surfer surfer = new(); readonly Spray fx = new(); readonly WaveShape shape = new(); readonly List<Coast.Part> coast; readonly Materials materials = new(); float wet = .55f;
+    readonly Surfer surfer = new(); readonly Spray fx = new(); readonly WaveShape shape = new(); readonly List<Coast.Part> coast; readonly Materials materials = new(); float wet = .55f; readonly Particles particles = new();
     int w, h; bool msaa;
-    uint sceneFb, sceneTex, msFb, msColor, msDepth, depthRb, outFb, outTex; readonly uint[] bFb = new uint[Levels], bTex = new uint[Levels];
+    uint sceneFb, sceneTex, msFb, msColor, msDepth, depthRb, outFb, outTex, depthFb, depthTex; readonly uint[] bFb = new uint[Levels], bTex = new uint[Levels];
     float lastTime = -1, flow = Wave.Flow;
     public RectangleF[] ToggleRows => hud.Rows; public RectangleF StartButton => hud.Start;
     /// <summary>The opening scene being shown, if any, and how far the picture is faded to dark.</summary>
@@ -52,15 +52,16 @@ public sealed unsafe class Renderer
         if (nw == w && nh == h) return;
         if (w > 0)
         {
-            uint* t = stackalloc uint[2 + Levels], f = stackalloc uint[3 + Levels], r = stackalloc uint[] { msColor, msDepth, depthRb };
-            t[0] = sceneTex; t[1] = outTex; f[0] = sceneFb; f[1] = msFb; f[2] = outFb;
-            for (int i = 0; i < Levels; i++) { t[2 + i] = bTex[i]; f[3 + i] = bFb[i]; }
-            GL.DeleteFramebuffers(3 + Levels, f); GL.DeleteTextures(2 + Levels, t); GL.DeleteRenderbuffers(3, r);
+            uint* t = stackalloc uint[3 + Levels], f = stackalloc uint[4 + Levels], r = stackalloc uint[] { msColor, msDepth, depthRb };
+            t[0] = sceneTex; t[1] = outTex; t[2] = depthTex; f[0] = sceneFb; f[1] = msFb; f[2] = outFb; f[3] = depthFb;
+            for (int i = 0; i < Levels; i++) { t[3 + i] = bTex[i]; f[4 + i] = bFb[i]; }
+            GL.DeleteFramebuffers(4 + Levels, f); GL.DeleteTextures(3 + Levels, t); GL.DeleteRenderbuffers(3, r);
         }
         w = nw; h = nh;
         sceneTex = Texture(w, h, 0x881A, 0x1908, 0x2601); sceneFb = Target(sceneTex); depthRb = Buffer(0x81A6, DepthAt, w, h, 0); Check();
         uint m; GL.GenFramebuffers(1, &m); msFb = m; GL.BindFramebuffer(Fb, m); msColor = Buffer(0x881A, Color0, w, h, 4); msDepth = Buffer(0x81A6, DepthAt, w, h, 4); Check();
         outTex = Texture(w, h, 0x8058, 0x1908, 0x2601); outFb = Target(outTex); Check();
+        depthTex = Texture(w, h, 0x81A6, 0x1902, 0x2600); uint d; GL.GenFramebuffers(1, &d); depthFb = d; GL.BindFramebuffer(Fb, d); GL.FramebufferTexture2D(Fb, DepthAt, Tex2D, depthTex, 0); GL.DrawBuffer(0); GL.ReadBuffer(0); Check();
         for (int i = 0; i < Levels; i++) { bTex[i] = Texture(Math.Max(1, w >> (i + 1)), Math.Max(1, h >> (i + 1)), 0x8C3A, 0x1907, 0x2601); bFb[i] = Target(bTex[i]); Check(); }
     }
 
@@ -120,7 +121,7 @@ public sealed unsafe class Renderer
     {
         Resize(Math.Max(1, width), Math.Max(1, height)); msaa = v.Post || v.AnyShape;
         flow = Scene?.Flow ?? Wave.Flow; if (v.Wave) shape.Update(f.Curl, f.Time); surfer.Pose(f, v, v.Wave ? shape.Top : Wave.H, Scene);
-        float dt = f.Time - lastTime; if (dt < 0 || dt > 1) fx.Clear(); else { fx.Update(f, surfer, dt, Scene); Soak(f, dt); } lastTime = f.Time;
+        float dt = f.Time - lastTime; if (dt < 0 || dt > 1) { fx.Clear(); particles.Clear(); } else { fx.Update(f, surfer, dt, Scene); GL.ActiveTexture(0x84C0); GL.BindTexture(Tex2D, noise); Mark("particle motion"); particles.Update(f, surfer, dt, v.Wave, flow, Scene); Soak(f, dt); } lastTime = f.Time;
 
         var view = Matrix4x4.CreateLookAt(f.CamPos, f.CamTarget, Vector3.UnitY); const float fov = 54 * MathF.PI / 180; float aspect = w / (float)h;
         var vp = view * Matrix4x4.CreatePerspectiveFieldOfView(fov, aspect, .25f, 6000);
@@ -158,7 +159,14 @@ public sealed unsafe class Renderer
         Common(skyP, f, v, vp, svp).Set("uF", fwd).Set("uR", right * th * aspect).Set("uU", up * th); empty.Draw();
         Mark("wake and spray"); GL.Enable(0x0BE2); GL.BlendFunc(0x0302, 0x0303);
         if (v.Foam) { GL.Enable(0x8037); GL.PolygonOffset(-2, -2); fx.UploadWake(wakeMesh, f, v.Wave); Materials.Samplers(Common(v.WaterMat ? wakeP : wake, f, v, vp, svp)); wakeMesh.Draw(); GL.Disable(0x8037); }
-        if (v.Spray) { fx.Upload(dots, f.CamPos, f.Curl); Common(spray, f, v, vp, svp).Set("uRight", right).Set("uUp", up); dots.DrawQuads(); }
+        if (v.Spray && !v.Particles) { fx.Upload(dots, f.CamPos, f.Curl); Common(spray, f, v, vp, svp).Set("uRight", right).Set("uUp", up); dots.DrawQuads(); }
+        if (v.Particles)
+        {
+            // The particles need to know what lies behind them, so they get a copy of the depth drawn so far.
+            Mark("depth copy"); uint target = msaa ? msFb : sceneFb; GL.BindFramebuffer(ReadFb, target); GL.BindFramebuffer(DrawFb, depthFb); GL.BlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x100, 0x2600);
+            GL.BindFramebuffer(Fb, target); GL.ActiveTexture(0x84CA); GL.BindTexture(Tex2D, depthTex); GL.ActiveTexture(0x84C0); GL.BlendFunc(1, 0x0303);
+            var frame = f; particles.Draw(Mark, p => Common(p, frame, v, vp, svp), right, up, fwd, surfer, w, h, MathF.Tan(fov / 2) * 2 / h);
+        }
         GL.Disable(0x0BE2); GL.Disable(0x0B71);
 
         Mark("resolve and bloom"); if (msaa) { GL.BindFramebuffer(ReadFb, msFb); GL.BindFramebuffer(DrawFb, sceneFb); GL.BlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x4000, 0x2600); }
@@ -190,6 +198,7 @@ public sealed unsafe class Renderer
         GL.BindTexture(Tex2D, src); bloom.Set("uMode", mode).Set("uPx", px, py); empty.Draw();
     }
 
+    internal Particles Particles => particles;
     public Vector3 BodyMiddle => surfer.Middle;
     public string BodyReport() => surfer.Report();
     public void Filtering(bool on) => materials.Filtering(on);

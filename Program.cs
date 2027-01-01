@@ -40,6 +40,7 @@ static class Program
             if (Has("--light")) return Checks.Light(args[^1]);
             if (Has("--closeups")) return Checks.CloseUps(args[^1]);
             if (Has("--shimmer")) return Checks.Shimmer(args[^1].EndsWith(".png") ? args[^1] : null);
+            if (Has("--spray")) return Checks.Spray(args[^1]);
             if (Has("--bench")) return Checks.Bench();
             Play(win, Has("--demo"));
             return 0;
@@ -69,7 +70,7 @@ static class Program
                 else if (k is Keys.OemMinus or Keys.Subtract) visuals[9] ^= true;
                 else if (k >= Keys.F1 && k <= Keys.F9) visuals[10 + (k - Keys.F1)] ^= true;
                 else if (k is Keys.F11 or Keys.F12) visuals[19 + (k - Keys.F11)] ^= true; // F10 belongs to Windows
-                else if (k is Keys.Oemplus) visuals[21] ^= true; else if (k is Keys.OemOpenBrackets) visuals[22] ^= true; else if (k is Keys.OemCloseBrackets) visuals[23] ^= true;
+                else if (k is Keys.Oemplus) visuals[21] ^= true; else if (k is Keys.OemOpenBrackets) visuals[22] ^= true; else if (k is Keys.OemCloseBrackets) visuals[23] ^= true; else if (k is Keys.OemPipe or Keys.OemBackslash) visuals[24] ^= true;
                 else if (k == Keys.F) visuals.SetFlat();
                 else if (k is Keys.D0) visuals.SetAll(!visuals.AllOn);
                 else if (k == Keys.H) panel = !panel;

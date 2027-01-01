@@ -50,6 +50,11 @@ public static unsafe class GL
     public static delegate* unmanaged<uint, uint, uint, uint, void> FramebufferRenderbuffer;
     public static delegate* unmanaged<uint, int, uint, int, int, void> RenderbufferStorageMultisample;
     public static delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void> BlitFramebuffer;
+    public static delegate* unmanaged<uint, int, byte**, uint, void> TransformFeedbackVaryings;
+    public static delegate* unmanaged<uint, uint, uint, void> BindBufferBase;
+    public static delegate* unmanaged<uint, void> BeginTransformFeedback;
+    public static delegate* unmanaged<void> EndTransformFeedback;
+    public static delegate* unmanaged<uint, nint, nint, void*, void> GetBufferSubData;
     public static delegate* unmanaged<int, uint*, void> GenQueries;
     public static delegate* unmanaged<uint, uint, void> BeginQuery;
     public static delegate* unmanaged<uint, void> EndQuery;
@@ -130,6 +135,11 @@ public static unsafe class GL
         FramebufferRenderbuffer = (delegate* unmanaged<uint, uint, uint, uint, void>)P("glFramebufferRenderbuffer");
         RenderbufferStorageMultisample = (delegate* unmanaged<uint, int, uint, int, int, void>)P("glRenderbufferStorageMultisample");
         BlitFramebuffer = (delegate* unmanaged<int, int, int, int, int, int, int, int, uint, uint, void>)P("glBlitFramebuffer");
+        TransformFeedbackVaryings = (delegate* unmanaged<uint, int, byte**, uint, void>)P("glTransformFeedbackVaryings");
+        BindBufferBase = (delegate* unmanaged<uint, uint, uint, void>)P("glBindBufferBase");
+        BeginTransformFeedback = (delegate* unmanaged<uint, void>)P("glBeginTransformFeedback");
+        EndTransformFeedback = (delegate* unmanaged<void>)P("glEndTransformFeedback");
+        GetBufferSubData = (delegate* unmanaged<uint, nint, nint, void*, void>)P("glGetBufferSubData");
         GenQueries = (delegate* unmanaged<int, uint*, void>)P("glGenQueries");
         BeginQuery = (delegate* unmanaged<uint, uint, void>)P("glBeginQuery");
         EndQuery = (delegate* unmanaged<uint, void>)P("glEndQuery");
@@ -145,11 +155,17 @@ public static unsafe class GL
 public sealed unsafe class Prog
 {
     readonly uint id; readonly Dictionary<string, int> loc = new();
-    public Prog(string name, string vs, string fs)
+    /// <param name="feedback">Vertex outputs to write into a buffer instead of drawing.</param>
+    public Prog(string name, string vs, string fs, params string[] feedback)
     {
         id = GL.CreateProgram();
         GL.AttachShader(id, Compile(name, 0x8B31, vs));
         GL.AttachShader(id, Compile(name, 0x8B30, fs));
+        if (feedback.Length > 0)
+        {
+            byte** list = stackalloc byte*[feedback.Length]; for (int i = 0; i < feedback.Length; i++) list[i] = (byte*)Marshal.StringToHGlobalAnsi(feedback[i]);
+            GL.TransformFeedbackVaryings(id, feedback.Length, list, 0x8C8C); for (int i = 0; i < feedback.Length; i++) Marshal.FreeHGlobal((nint)list[i]);
+        }
         GL.LinkProgram(id);
         int ok; GL.GetProgramiv(id, 0x8B82, &ok);
         if (ok == 0) { byte* b = stackalloc byte[4096]; int n; GL.GetProgramInfoLog(id, 4096, &n, b); throw new InvalidOperationException($"{name} link: {Encoding.UTF8.GetString(b, n)}"); }

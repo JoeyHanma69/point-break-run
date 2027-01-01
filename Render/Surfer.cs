@@ -13,6 +13,7 @@ sealed class Surfer
     public readonly Mesh Body, Shorts;
     readonly Motion motion = new(); readonly Ragdoll doll = new(); bool falling; Vector3 lastPos, speed, swimFront; float lastTime = -99;
     public Vector3 Middle => pose.Chest;
+    public Vector3 Head => pose.Head; public Vector3 Feet => (pose.Ankle[0] + pose.Ankle[1]) / 2;
     public Vector3 Hand(int i) => pose.Hand[i];
     public string Report() => $"head {pose.Head.Y - lastPos.Y:0.00} m above board height, {Vector3.Distance(pose.Head, pose.Hip):0.00} m head to hip, {Vector3.Distance(pose.Hip, lastPos):0.0} m from start of fall";
     readonly Skeleton pose = new(); readonly Matrix4x4[] restInverse = new Matrix4x4[Skeleton.Bones];

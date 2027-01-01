@@ -196,6 +196,83 @@ static class Checks
         Console.WriteLine($"gl={GL.GetError()}"); return 0;
     }
 
+    /// <summary>Spray: pictures with the older and the new particles, and measurements of how the new ones behave.</summary>
+    public static int Spray(string dir)
+    {
+        Directory.CreateDirectory(dir); var r = new Renderer(); var on = new VisualSettings(true); var old = new VisualSettings(true); old[24] = false; var p = r.Particles; int bad = 0;
+        void Say(bool ok, string text) { if (!ok) bad++; Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {text}"); }
+        void Snap(string n, Frame f, VisualSettings v) { r.Draw(f, v, 1600, 900, false, false, false, true); r.Save(Path.Combine(dir, n + ".png")); }
+        void Both(string n, Frame f) { Snap(n + "_old", f, old); Snap(n + "_new", f, on); var q = f with { CamPos = f.Pos + new System.Numerics.Vector3(-2.6f, 1.5f, 4.2f), CamTarget = f.Pos + new System.Numerics.Vector3(0, .6f, 0) }; Snap(n + "_near", q, on); }
+
+        // One ride on fixed inputs: carve hard both ways, jump, land, then fall.
+        var sim = new Simulation(); var bot = new Bot(); sim.Step(new(0, false, false, false, true)); Phase was = Phase.Ready; float since = 0, held = 0; int frame = 0;
+        var turns = new List<(float Hard, int Drops, int Mist)>(); var perFrame = new List<(int D, int M)>(); var bursts = new Dictionary<string, int>(); bool sane = true; int under = 0, liveDrops = 0, liveMist = 0; var done = new HashSet<string>();
+        for (int i = 0; i < 120 * 34; i++)
+        {
+            var f = sim.Snapshot(); float t = i / 120f; var input = bot.Next(f);
+            if (t > 9 && f.Phase == Phase.Riding) input = t % 5 < .5f ? new(0, true, false, false, false) : t % 5 < 1 ? new(0, false, false, true, false) : input;
+            if (t > 27 && f.Phase == Phase.Riding) input = new(f.Pos.Z > 5 ? -1 : 0, false, true, false, false);
+            sim.Step(input); f = sim.Snapshot(); since = f.Phase == was ? since + Simulation.Dt : 0;
+            if (i % 2 == 1)
+            {
+                r.Draw(f, on, 320, 180, false, false, false, true); frame++; var (d, m) = p.Released; perFrame.Add((d.Sum(), m.Sum()));
+                held = MathF.Abs(p.Turn) > .5f ? held + 1 / 60f : 0; if (f.Phase == Phase.Riding && since > .3f) turns.Add((MathF.Abs(p.Turn), d[0], m[0]));
+                for (int k = 1; k < 4; k++) if (d[k] > 0) { string n = ((Particles.Kind)k).ToString(); bursts[n] = Math.Max(bursts.GetValueOrDefault(n), d[k]); }
+                if (frame % 20 == 0)
+                {
+                    var (a, b) = p.Read(); sane &= a.All(float.IsFinite) && b.All(float.IsFinite); int nd = 0, nm = 0;
+                    for (int k = 0; k < a.Length; k += Particles.Floats) if (a[k + 7] > 0) { nd++; if (a[k + 1] < WaveShape.Surface(a[k] - f.Curl, a[k + 2]) - .15f) under++; }
+                    for (int k = 0; k < b.Length; k += Particles.Floats) if (b[k + 7] > 0) nm++;
+                    liveDrops = Math.Max(liveDrops, nd); liveMist = Math.Max(liveMist, nm);
+                }
+            }
+            void Once(string n, bool when) { if (when && done.Add(n)) Both(n, f); }
+            if (t > 2)
+            {
+                bool riding = f.Phase == Phase.Riding && since > .5f; Once("straight", riding && MathF.Abs(p.Turn) < .05f); Once("turn_up", riding && held > .3f && p.Turn < 0); Once("turn_down", riding && held > .25f && p.Turn > 0);
+                Once("takeoff", f.Phase == Phase.Air && since > .12f); Once("landing", t > 9 && f.Phase == Phase.Riding && since is > .12f and < .2f); Once("fall", f.Phase == Phase.Wipeout && since > .2f);
+            }
+            was = f.Phase;
+        }
+        Console.WriteLine($"pictures: {string.Join(", ", done)}");
+        var hard = turns.Where(x => x.Hard > .02f).ToArray(); double mx = hard.Average(x => x.Hard), my = hard.Average(x => x.Drops), c = hard.Sum(x => (x.Hard - mx) * (x.Drops - my)) / Math.Sqrt(hard.Sum(x => Math.Pow(x.Hard - mx, 2)) * hard.Sum(x => Math.Pow(x.Drops - my, 2)));
+        Say(c > .98, $"rail spray follows the turn: correlation {c:0.000} over {hard.Length} frames, hardest turn {hard.Max(x => x.Hard):0.00}, most drops in a frame {hard.Max(x => x.Drops)}");
+        foreach (string n in new[] { "Takeoff", "Landing", "Fall" }) Say(bursts.GetValueOrDefault(n) > 200, $"{n} burst: {bursts.GetValueOrDefault(n)} drops");
+        int Window(Func<(int D, int M), int> pick, int frames) { int best = 0, sum = 0; for (int i = 0; i < perFrame.Count; i++) { sum += pick(perFrame[i]); if (i >= frames) sum -= pick(perFrame[i - frames]); best = Math.Max(best, sum); } return best; }
+        int wd = Window(x => x.D, 67), wm = Window(x => x.M, 151); Say(wd < Particles.Drops && wm < Particles.Mists, $"room for everything: {wd} of {Particles.Drops} drops and {wm} of {Particles.Mists} mist released within one lifetime; alive at once {liveDrops} and {liveMist}");
+        Say(sane, "all numbers finite"); Say(under == 0, $"drops left alive under water: {under}");
+
+        // Follow single particles through the air.
+        void Follow(bool mist)
+        {
+            float[] Now() { var q = p.Read(); return mist ? q.Mist : q.Drops; }
+            var f = sim.Snapshot(); float t0 = f.Time + 100; var a = new float[0]; for (int i = 0; i < 90; i++) r.Draw(f with { Time = t0 + i / 60f }, on, 320, 180, false, false, false, true); a = Now();
+            for (int i = 90; i < 108; i++) r.Draw(f with { Time = t0 + i / 60f }, on, 320, 180, false, false, false, true); var b = Now(); double fall = 0, slow = 0, grow = 0; int n = 0;
+            for (int k = 0; k < a.Length; k += Particles.Floats)
+            {
+                // Same particle in both readings, released from the crest and still high in the air.
+                if (a[k + 7] <= 0 || b[k + 7] != a[k + 7] || b[k + 11] != a[k + 11] || a[k + 3] > .25f || b[k + 1] < WaveShape.Surface(b[k] - f.Curl, b[k + 2]) + .4f) continue;
+                n++; fall += a[k + 5] - b[k + 5]; slow += (b[k + 4] - .3f) / (Math.Abs(a[k + 4] - .3f) < .2f ? float.NaN : a[k + 4] - .3f) is var q && double.IsNaN(q) ? .5 : q; grow += b[k + 8] / a[k + 8];
+            }
+            fall /= n; slow /= n; grow /= n; if (mist) Say(n > 20 && fall < 1.6 && slow < .6 && grow > 1.2, $"mist: loses {fall:0.0} m/s upward in 0.3 s, keeps {slow:P0} of its sideways speed, grows {grow:0.0} times ({n} followed)");
+            else Say(n > 20 && fall > 2.5 && Math.Abs(grow - 1) < .01, $"drops: fall {fall:0.0} m/s faster after 0.3 s, size unchanged ({n} followed)");
+        }
+        Follow(false); Follow(true);
+
+        // How much particles change the picture on the wetsuit itself, with and without the thinning. Only what is in front of
+        // the surfer can show there. Repainting the suit finds which pixels belong to it.
+        var g = new Simulation(); g.Step(new(0, false, false, false, true)); var gb = new Bot(); var off = new VisualSettings(true); off[2] = off[24] = off[8] = on[8] = false; var bare = new VisualSettings(true); bare[2] = bare[24] = bare[8] = bare[12] = false; double with = 0, without = 0; int shots = 0;
+        for (int i = 0; i < 120 * 14; i++)
+        {
+            g.Step(gb.Next(g.Snapshot())); if (i % 2 == 0) continue; var f = g.Snapshot(); r.Draw(f, on, 320, 180, false, false, false, true); if (i < 240 || p.Turn > -.3f || i % 10 != 1) continue;
+            float[] Look(VisualSettings v, bool thin) { p.Thin = thin; r.Draw(f, v, 1280, 720, false, false, false, true); p.Thin = true; return r.Brightness(1); }
+            float[] clear = Look(off, true), other = Look(bare, true), thinned = Look(on, true), full = Look(on, false); shots++;
+            for (int k = 0; k < clear.Length; k++) if (Math.Abs(other[k] - clear[k]) > 3) { with += Math.Abs(thinned[k] - clear[k]); without += Math.Abs(full[k] - clear[k]); }
+        }
+        Say(shots > 3 && with < without * .35, $"on the surfer, spray in front changes the picture {with / without:P0} as much as it would without thinning ({shots} pictures in turns towards the camera)");
+        uint err = GL.GetError(); Say(err == 0, $"gl={err}"); return bad;
+    }
+
     /// <summary>A short demo for the README: title card, a bot ride, then a wipeout. Frames only; a script makes the GIF.</summary>
     public static int Clip(string dir)
     {

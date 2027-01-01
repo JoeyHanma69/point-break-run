@@ -126,7 +126,7 @@ sealed unsafe class Hud
             for (int i = 0; i < VisualSettings.Count; i++, y += 34)
             {
                 Rows[i] = new((x - 16) * scale, (y - 5) * scale, 356 * scale, 34 * scale);
-                Text(i > 20 ? "=[]".Substring(i - 21, 1) : i > 18 ? $"F{i - 8}" : i > 9 ? $"F{i - 9}" : i == 9 ? "-" : $"{i + 1}", x, y, 23, 0xFFC24A); Text(VisualSettings.Names[i], x + 42, y, 23, 0xFFFFFF, v[i] ? 1 : .55f);
+                Text(i > 20 ? "=[]\\".Substring(i - 21, 1) : i > 18 ? $"F{i - 8}" : i > 9 ? $"F{i - 9}" : i == 9 ? "-" : $"{i + 1}", x, y, 23, 0xFFC24A); Text(VisualSettings.Names[i], x + 42, y, 23, 0xFFFFFF, v[i] ? 1 : .55f);
                 Text(v[i] ? "On" : "Off", x + 324, y, 23, v[i] ? 0x8CF0C8u : 0xFFFFFFu, v[i] ? 1 : .55f, 1);
             }
             Text("0  all    F  flat colours", x, y + 8, 21, 0xD8ECF2); Text("H  hide", x + 324, y + 8, 21, 0xD8ECF2, 1, 1);

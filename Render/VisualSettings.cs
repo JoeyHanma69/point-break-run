@@ -8,8 +8,9 @@ public sealed class VisualSettings
          "Water material", "Rock material", "Wetsuit material", "Board material",
          "Low sun", "Sunset sky", "Haze into sky", "Warm and cool light", "Surfer rim light",
          "Light through water", "Lit clouds",
-         "Moving surfer", "Full body falls", "Opening scenes"];
-    public const int Count = 24;
+         "Moving surfer", "Full body falls", "Opening scenes",
+         "GPU spray and mist"];
+    public const int Count = 25;
     readonly bool[] on = new bool[Count];
     public VisualSettings(bool all = true) => SetAll(all);
     public bool this[int i] { get => on[i]; set => on[i] = value; }
@@ -19,6 +20,8 @@ public sealed class VisualSettings
     public bool LowSun => on[14]; public bool Dusk => on[15]; public bool Air => on[16]; public bool Warm => on[17]; public bool Rim => on[18];
     public bool Through => on[19]; public bool Clouds => on[20];
     public bool Moving => on[21]; public bool Falls => on[22]; public bool Opening => on[23];
+    /// <summary>Replaces the older spray while it is on.</summary>
+    public bool Particles => on[24];
     public bool AnyShape => Surfer || Coast || Wave || Board;
     public bool AllOn => on.All(b => b);
     /// <summary>Generated shapes with flat colours: every shape on, every shading effect off.</summary>
