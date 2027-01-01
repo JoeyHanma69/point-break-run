@@ -6,6 +6,14 @@ Third-person surfing game in C# with OpenGL 3.3. No packages or art files; needs
 
 *Title card, a ride, and a wipeout. The clip is recorded from the game itself.*
 
+## Play it now
+
+**[Download the latest Windows build](https://github.com/JoeyHanma69/point-break-run/releases/latest)**, unzip it and run `SurfGame.exe`. Nothing to install: the build is self-contained, so the .NET runtime is bundled in. 64-bit Windows 10/11. (SmartScreen may warn about an unrecognised app, because the build is not code-signed.)
+
+## Build from source
+
+Needs the .NET 10 SDK on Windows.
+
     dotnet run -c Release
 
 The game opens with a title card and a welcome page. Press Start and the surfer paddles out, sees the big wave, turns, paddles into it and stands up. The ride starts on the exact frame where the paddle-out ends.
