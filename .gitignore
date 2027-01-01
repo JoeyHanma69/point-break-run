@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+*.user
+# Large working captures; the pictures used by the README are in docs/
+Screenshots/
