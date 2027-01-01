@@ -33,6 +33,7 @@ static class Program
             GL.Init(win.Handle);
             if (Has("--verify")) return Checks.Verify(args.SkipWhile(a => a != "--verify").Skip(1).Select(int.Parse).ToArray());
             if (Has("--opening")) return Checks.Opening(args[^1]);
+            if (Has("--clip")) return Checks.Clip(args[^1]);
             if (Has("--falls")) return Checks.Falls(args[^1]);
             if (Has("--shots")) return Checks.Shots(args[^1]);
             if (Has("--profile")) return Checks.Profile();

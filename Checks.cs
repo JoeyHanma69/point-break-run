@@ -196,6 +196,31 @@ static class Checks
         Console.WriteLine($"gl={GL.GetError()}"); return 0;
     }
 
+    /// <summary>A short demo for the README: title card, a bot ride, then a wipeout. Frames only; a script makes the GIF.</summary>
+    public static int Clip(string dir)
+    {
+        Directory.CreateDirectory(dir); var r = new Renderer(); var v = new VisualSettings(true); const int W = 960, H = 540; int n = 0;
+        void Shot(Frame f) { r.Draw(f, v, W, H, false, false, false, true); r.Save(Path.Combine(dir, $"clip_{n++:0000}.png")); }
+        // Title card, with the name faded in over the moving backdrop.
+        var o = new Opening(Scenes.Title); r.Scene = o;
+        for (int i = 0; i < 40; i++) { o.Update(1 / 12.0); if (i >= 16) Shot(o.Frame); }
+        r.Scene = null;
+        // Bot ride, then steer into the curl to fall.
+        var sim = new Simulation(); sim.Step(new(0, false, false, false, true)); var bot = new Bot(); bool falling = false; int fell = 0;
+        for (int i = 0; i < 120; i++)
+        {
+            for (int k = 0; k < 10; k++)
+            {
+                var f = sim.Snapshot(); bool down = f.Phase is Phase.Wipeout or Phase.Finished;
+                SimInput inp = i < 66 && !falling ? bot.Next(f) : down ? default : new(f.Pos.Z > 5 ? -1 : 0, false, true, false, false);
+                sim.Step(inp);
+            }
+            var s2 = sim.Snapshot(); if (s2.Phase is Phase.Wipeout or Phase.Finished) { falling = true; fell++; }
+            Shot(s2); if (fell > 36) break;
+        }
+        Console.WriteLine($"{n} frames  gl={GL.GetError()}"); return 0;
+    }
+
     /// <summary>GPU time per drawing pass with everything on, sampled across a whole ride.</summary>
     public static int Profile()
     {

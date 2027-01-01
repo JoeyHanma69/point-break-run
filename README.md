@@ -2,9 +2,11 @@
 
 Third-person surfing game in C# with OpenGL 3.3. No packages or art files; needs the .NET 10 SDK on Windows.
 
-    dotnet run -c Release
+![Demo](docs/demo.gif)
 
-![The ride](docs/ride.jpg)
+*Title card, a ride, and a wipeout. The clip is recorded from the game itself.*
+
+    dotnet run -c Release
 
 The game opens with a title card and a welcome page. Press Start and the surfer paddles out, sees the big wave, turns, paddles into it and stands up. The ride starts on the exact frame where the paddle-out ends.
 
@@ -35,6 +37,30 @@ The game opens with a title card and a welcome page. Press Start and the surfer 
 
 The rock, wetsuit and board materials show only while the matching shape (7, 6 and -) is on.
 The water material brings its own water shading and foam, so while it is on, 1 has no effect and 2 only controls the board wake.
+
+## License
+
+MIT. See [LICENSE](LICENSE). You may use, copy, change and redistribute the code,
+including for your own projects, as long as you keep the copyright and licence
+notice.
+
+## Security
+
+Found a crash or a memory-safety problem in the unsafe interop code? See
+[SECURITY.md](SECURITY.md) for how to report it privately. The game runs locally,
+reads no files you do not give it, and makes no network connections.
+
+## Legal
+
+- The game is provided "as is", with no warranty of any kind, as stated in the
+  licence. You play it at your own risk.
+- It is a work of fiction for entertainment. The break, the coast and the surfer
+  are invented and are not based on any real place, event or person.
+- It is not affiliated with, sponsored by or endorsed by any company or brand.
+- **On reverse engineering:** this is open source. The full source is published
+  here and the MIT licence lets anyone read, build and modify it, so reverse
+  engineering cannot be, and is not, prevented. If you need a closed build whose
+  internals are hidden, this project does not provide one.
 
 ## Layout
 
